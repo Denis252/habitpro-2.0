@@ -36,7 +36,9 @@ services:
     build: ./frontend
     environment:
       VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
-      VITE_DEMO_MODE: ${VITE_DEMO_MODE:-true}
+      VITE_DEMO_MODE: ${VITE_DEMO_MODE:-false}
+      VITE_DEV_AUTH: ${VITE_DEV_AUTH:-true}
+      VITE_DEV_TELEGRAM_ID: ${VITE_DEV_TELEGRAM_ID:-100000001}
     ports: ["5173:5173"]
     depends_on: [api]
 volumes:
