@@ -73,13 +73,8 @@ export default function App() {
         const id = telegramUser?.id || DEV_TELEGRAM_ID;
         if (!id) throw new Error('Open the Mini App in Telegram or set VITE_DEV_TELEGRAM_ID for local development.');
         setTelegramId(id);
-        await request('/auth/dev', id, {
+        await request(`/auth/dev?telegram_id=${id}&first_name=${encodeURIComponent(telegramUser?.first_name || 'Player')}`, id, {
           method: 'POST',
-          body: new URLSearchParams({
-            telegram_id: String(id),
-            first_name: telegramUser?.first_name || 'Player',
-          }),
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         });
         const data = await request<Dashboard>('/dashboard', id);
         setDashboard(data);
