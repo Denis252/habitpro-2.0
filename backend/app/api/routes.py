@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.db import get_db
+from app.core.config import settings
 from app.api.deps import current_user
 from app.models import User, Habit, HabitCompletion
 from app.schemas.habits import HabitCreate, DashboardOut, HabitOut
@@ -12,7 +13,9 @@ router = APIRouter(prefix="/api/v1")
 
 @router.post("/auth/dev", response_model=dict)
 async def dev_auth(telegram_id: int, first_name: str = "Player", db: AsyncSession = Depends(get_db)):
-    """Local development helper. Disable/remove for public deployments."""
+    """Development-only identity helper; disabled unless DEV_AUTH_ENABLED=true."""
+    if not settings.dev_auth_enabled:
+        raise HTTPException(status_code=404, detail="Not found")
     user = await db.scalar(select(User).where(User.telegram_id == telegram_id))
     if not user:
         user = User(telegram_id=telegram_id, first_name=first_name)
@@ -49,8 +52,8 @@ async def complete_habit(habit_id: int, user: User = Depends(current_user), db: 
     today = date.today()
     existing = await db.scalar(select(HabitCompletion).where(HabitCompletion.habit_id == habit.id, HabitCompletion.completed_on == today))
     if existing:
-        return {"completed": True, "xp_awarded": 0, "message": "Already completed today"}
+        return {"completed": True, "xp_awarded": 0, "xp_total": user.xp, "message": "Already completed today"}
     db.add(HabitCompletion(habit_id=habit.id, completed_on=today))
-    await award_xp(db, user, f"habit:{habit.id}:{today.isoformat()}", 10, "Habit completed")
+    awarded = await award_xp(db, user, f"habit:{habit.id}:{today.isoformat()}", 10, "Habit completed")
     await db.commit()
-    return {"completed": True, "xp_awarded": 10, "xp_total": user.xp}
+    return {"completed": True, "xp_awarded": 10 if awarded else 0, "xp_total": user.xp}
