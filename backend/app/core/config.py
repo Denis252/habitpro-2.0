@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     webapp_url: str = "http://localhost:5173"
     cors_origins: str = "http://localhost:5173"
     redis_url: str = "redis://localhost:6379/0"
+    dev_auth_enabled: bool = False
 
     @property
     def allowed_origins(self) -> list[str]:
