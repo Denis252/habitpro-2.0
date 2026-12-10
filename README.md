@@ -6,7 +6,7 @@ Game-inspired habit tracker delivered through a Telegram bot and Telegram Mini A
 - Start with 1–3 habits; keep the daily loop lightweight.
 - Missed days never cause punishment or lost progress. Make returning easy.
 - XP is awarded through an idempotent ledger, so retries cannot double-award rewards.
-- Telegram bot handles onboarding, reminders and quick actions; the Mini App is the main dashboard.
+- Telegram bot handles onboarding and reminders; the Mini App is the main dashboard.
 - Monetization is intentionally out of scope for this version.
 
 ## Stack
@@ -14,22 +14,37 @@ Game-inspired habit tracker delivered through a Telegram bot and Telegram Mini A
 - React + TypeScript + Vite
 - Docker Compose, Pytest, GitHub Actions
 
-## Quick start
-1. `cp .env.example .env` and set `BOT_TOKEN` and `TELEGRAM_BOT_USERNAME`.
-2. `docker compose up --build`
-3. API docs: http://localhost:8000/docs
-4. Mini App: http://localhost:5173
+## Local setup
+1. Copy the example environment: `cp .env.example .env`.
+2. Set `BOT_TOKEN` to the token from BotFather.
+3. Generate a unique session-signing secret, for example: `openssl rand -hex 32`, and set it as `APP_SECRET`.
+4. Set `WEBAPP_URL` and `CORS_ORIGINS` to the Mini App URL you actually use. Telegram Mini Apps require HTTPS outside local development.
+5. Start the API and Mini App: `docker compose up --build`.
+6. Start the Telegram bot in its optional Compose profile: `docker compose --profile bot up --build`.
 
-The API currently uses `Base.metadata.create_all` for a convenient development bootstrap. Before production, add Alembic migrations, configure HTTPS and trusted Mini App origins, set a strong `APP_SECRET`, and review Telegram init-data validation and operational monitoring.
+- API health: http://localhost:8000/health
+- API docs: http://localhost:8000/docs
+- Local Vite app: http://localhost:5173 (Telegram authentication itself requires opening the app through Telegram).
+
+## Authentication
+- The Mini App sends the raw `Telegram.WebApp.initData` string to `POST /api/v1/auth/telegram`.
+- The backend verifies Telegram's HMAC signature and the `auth_date` freshness window using `BOT_TOKEN`.
+- The backend returns a short-lived signed bearer session. Protected API endpoints require `Authorization: Bearer <token>`; client-supplied Telegram ID headers are not trusted.
+- The development identity endpoint has been removed. Do not expose `BOT_TOKEN` or `APP_SECRET` to the frontend.
 
 ## API
 - `GET /health`
-- `POST /api/v1/auth/dev` — local development identity helper (not for public deployment)
+- `POST /api/v1/auth/telegram` — verify Telegram initData and issue a session
 - `GET /api/v1/dashboard` — profile, habits, today's progress and XP
 - `POST /api/v1/habits` — create a habit
-- `POST /api/v1/habits/{habit_id}/complete` — complete today's habit (idempotent)
-
-The current UI is a front-end prototype with local state. Wire it to the API and implement Telegram WebApp initData HMAC validation before public deployment.
+- `POST /api/v1/habits/{habit_id}/complete` — complete today's habit
 
 ## Tests
-`docker compose run --rm api pytest`
+Run backend tests from the backend directory: `cd backend && pytest -q`.
+Build the Mini App from the frontend directory: `cd frontend && npm install && npm run build`.
+
+## Production checklist
+- Use HTTPS and configure the exact Mini App origin in `CORS_ORIGINS`.
+- Use strong, unique values for `BOT_TOKEN`, `APP_SECRET`, and PostgreSQL credentials.
+- Configure a production database and add Alembic migrations before schema changes.
+- Review logging, rate limits, backups, monitoring and token revocation strategy.
