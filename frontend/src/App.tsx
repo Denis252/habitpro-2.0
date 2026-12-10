@@ -18,7 +18,7 @@ type Dashboard = {
 };
 
 type TelegramWebApp = {
-  initDataUnsafe?: { user?: { id: number; first_name?: string } };
+  initData?: string;
   ready?: () => void;
   expand?: () => void;
 };
@@ -31,19 +31,14 @@ declare global {
 
 const env = (import.meta as ImportMeta & { env: {
   VITE_API_URL?: string;
-  VITE_DEV_AUTH?: string;
-  VITE_DEV_TELEGRAM_ID?: string;
 } }).env;
 const API_URL = (env.VITE_API_URL || 'http://localhost:8000').replace(/\/$/, '');
-const DEV_AUTH = env.VITE_DEV_AUTH === 'true';
-const DEV_TELEGRAM_ID = Number(env.VITE_DEV_TELEGRAM_ID || 0);
-
-async function request<T>(path: string, telegramId: number, options: RequestInit = {}): Promise<T> {
+async function request<T>(path: string, accessToken: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(`${API_URL}/api/v1${path}`, {
     ...options,
     headers: {
       'Content-Type': 'application/json',
-      'X-Telegram-Id': String(telegramId),
+      Authorization: `Bearer ${accessToken}`,
       ...(options.headers || {}),
     },
   });
@@ -56,7 +51,7 @@ async function request<T>(path: string, telegramId: number, options: RequestInit
 
 export default function App() {
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
-  const [telegramId, setTelegramId] = useState<number | null>(null);
+  const [accessToken, setAccessToken] = useState<string | null>(null);
   const [newTitle, setNewTitle] = useState('');
   const [showAdd, setShowAdd] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -71,17 +66,22 @@ export default function App() {
 
     async function bootstrap() {
       try {
-        if (!DEV_AUTH) {
-          throw new Error('Development API access is disabled. Telegram initData verification is required before public launch.');
+        const initData = webApp?.initData;
+        if (!initData) {
+          throw new Error('Open HabitPro from Telegram to securely sign in. Telegram initData is missing.');
         }
-        const telegramUser = webApp?.initDataUnsafe?.user;
-        const id = telegramUser?.id || DEV_TELEGRAM_ID;
-        if (!id) throw new Error('Open the Mini App in Telegram or set VITE_DEV_TELEGRAM_ID for local development.');
-        setTelegramId(id);
-        await request(`/auth/dev?telegram_id=${id}&first_name=${encodeURIComponent(telegramUser?.first_name || 'Player')}`, id, {
+        const authResponse = await fetch(`${API_URL}/api/v1/auth/telegram`, {
           method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ init_data: initData }),
         });
-        const data = await request<Dashboard>('/dashboard', id);
+        if (!authResponse.ok) {
+          const body = await authResponse.json().catch(() => null);
+          throw new Error(body?.detail || 'Telegram authentication failed.');
+        }
+        const auth = await authResponse.json() as { access_token: string; first_name: string };
+        setAccessToken(auth.access_token);
+        const data = await request<Dashboard>('/dashboard', auth.access_token);
         setDashboard(data);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Could not connect to HabitPro API.');
@@ -106,14 +106,14 @@ export default function App() {
   );
 
   async function completeHabit(id: number) {
-    if (!telegramId || !dashboard || busyHabitId !== null) return;
+    if (!accessToken || !dashboard || busyHabitId !== null) return;
     const habit = habits.find(item => item.id === id);
     if (!habit || habit.completed_today) return;
     setBusyHabitId(id);
     setError('');
     try {
       const result = await request<{ completed: boolean; xp_awarded: number; xp_total: number }>(
-        `/habits/${id}/complete`, telegramId, { method: 'POST' },
+        `/habits/${id}/complete`, accessToken, { method: 'POST' },
       );
       setDashboard(current => current ? {
         ...current,
@@ -131,11 +131,11 @@ export default function App() {
 
   async function addHabit() {
     const title = newTitle.trim();
-    if (!title || !telegramId || !dashboard || habits.length >= 3 || savingHabit) return;
+    if (!title || !accessToken || !dashboard || habits.length >= 3 || savingHabit) return;
     setSavingHabit(true);
     setError('');
     try {
-      const created = await request<Habit>('/habits', telegramId, {
+      const created = await request<Habit>('/habits', accessToken, {
         method: 'POST',
         body: JSON.stringify({ title, emoji: '✨' }),
       });
