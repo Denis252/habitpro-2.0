@@ -57,7 +57,12 @@ def validate_telegram_init_data(
     if current_time - auth_date > max_age_seconds:
         raise ValueError("Telegram initData has expired")
 
-    if not isinstance(user, dict) or not isinstance(user.get("id"), int):
+    if (
+        not isinstance(user, dict)
+        or not isinstance(user.get("id"), int)
+        or isinstance(user.get("id"), bool)
+        or user["id"] <= 0
+    ):
         raise ValueError("Telegram user data is missing or invalid")
 
     return user
@@ -81,8 +86,13 @@ def create_session_token(
     if len(signing_secret) < 32 or signing_secret == "development-only-change-me":
         raise ValueError("APP_SECRET must be a unique random value of at least 32 characters")
 
+    if not isinstance(telegram_id, int) or isinstance(telegram_id, bool) or telegram_id <= 0:
+        raise ValueError("Telegram user ID must be a positive integer")
+
     issued_at = int(time.time()) if now is None else now
     lifetime = settings.session_ttl_seconds if ttl_seconds is None else ttl_seconds
+    if lifetime <= 0:
+        raise ValueError("Session lifetime must be positive")
     payload = json.dumps(
         {"sub": telegram_id, "iat": issued_at, "exp": issued_at + lifetime},
         separators=(",", ":"),
