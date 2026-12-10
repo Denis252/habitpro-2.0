@@ -1,4 +1,5 @@
 import base64
+import binascii
 import hashlib
 import hmac
 import json
@@ -27,7 +28,7 @@ def validate_telegram_init_data(
         received_hash = values.pop("hash")
         auth_date = int(values["auth_date"])
         user = json.loads(values["user"])
-    except (KeyError, TypeError, ValueError, json.JSONDecodeError):
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError, binascii.Error):
         raise ValueError("Malformed Telegram initData") from None
 
     if len(received_hash) != 64:
