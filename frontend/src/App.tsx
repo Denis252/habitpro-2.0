@@ -29,9 +29,14 @@ declare global {
   }
 }
 
-const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/$/, '');
-const DEV_AUTH = import.meta.env.VITE_DEV_AUTH === 'true';
-const DEV_TELEGRAM_ID = Number(import.meta.env.VITE_DEV_TELEGRAM_ID || 0);
+const env = (import.meta as ImportMeta & { env: {
+  VITE_API_URL?: string;
+  VITE_DEV_AUTH?: string;
+  VITE_DEV_TELEGRAM_ID?: string;
+} }).env;
+const API_URL = (env.VITE_API_URL || 'http://localhost:8000').replace(/\/$/, '');
+const DEV_AUTH = env.VITE_DEV_AUTH === 'true';
+const DEV_TELEGRAM_ID = Number(env.VITE_DEV_TELEGRAM_ID || 0);
 
 async function request<T>(path: string, telegramId: number, options: RequestInit = {}): Promise<T> {
   const response = await fetch(`${API_URL}/api/v1${path}`, {
