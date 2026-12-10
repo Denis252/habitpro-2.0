@@ -128,5 +128,5 @@ def verify_session_token(
         if expires_at <= current_time or issued_at > current_time + 30:
             raise ValueError("Session expired or issued in the future")
         return telegram_id
-    except (KeyError, TypeError, ValueError, json.JSONDecodeError):
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError, binascii.Error):
         raise ValueError("Invalid or expired session") from None
