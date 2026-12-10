@@ -154,7 +154,7 @@ export default function App() {
   }
 
   if (error && !dashboard) {
-    return <main className="shell"><div className="eyebrow">HABITPRO · CONNECTION</div><h1>Let's get you connected</h1><div className="encouragement">{error}</div><p className="muted">Check that the API is running and development access is enabled.</p></main>;
+    return <main className="shell"><div className="eyebrow">HABITPRO · CONNECTION</div><h1>Let's get you connected</h1><div className="encouragement">{error}</div><p className="muted">Check the API connection and open HabitPro inside Telegram to sign in.</p></main>;
   }
 
   return <main className="shell">
